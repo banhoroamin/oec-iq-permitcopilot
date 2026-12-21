@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { PermitsTrackerView } from "@/components/PermitsTrackerView";
+import { MaritimeMapAndBondsView } from "@/components/MaritimeMapAndBondsView";
 import {
   LlmSettings,
   PermitCopilotChat,
@@ -22,6 +23,7 @@ import { cn } from "@/lib/utils";
 import {
   Bot,
   Cable,
+  Compass,
   Cpu,
   FileSpreadsheet,
   KeyRound,
@@ -32,7 +34,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
-type ActiveTab = "tracker" | "copilot" | "generator";
+type ActiveTab = "tracker" | "map-bonds" | "copilot" | "generator";
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("tracker");
@@ -49,7 +51,6 @@ export default function HomePage() {
     apiKey: "",
   });
 
-  // Load saved optional LLM settings from localStorage
   useEffect(() => {
     try {
       const saved = localStorage.getItem("oec_iq_llm_settings");
@@ -93,6 +94,7 @@ export default function HomePage() {
       originCountry: country,
       hasShoreEndBMH: true,
       hasRepeaters,
+      hasCoalTarBitumen: campaignName.toLowerCase().includes("coax"),
       hasNatura2000,
       repeaterCount,
       estimatedLengthKm: lengthKm,
@@ -101,89 +103,99 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="flex min-h-screen flex-col">
       {/* Top Command Header (Linear / Foundry Aesthetic) */}
       <header className="no-print sticky top-0 z-30 border-b border-slate-800/90 bg-slate-950/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="mx-auto flex max-w-[1460px] flex-col gap-3 px-4 py-2.5 xl:flex-row xl:items-center xl:justify-between">
           {/* Brand Identity */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-sky-500/40 bg-sky-500/15 text-sky-400 shadow-sm">
-                <Cable className="h-5 w-5" />
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-sky-500/40 bg-sky-500/15 text-sky-400 shadow-sm">
+              <Cable className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-sm font-bold tracking-tight text-white">
+                  OEC-IQ <span className="text-sky-400">|</span> PermitCopilot
+                </span>
+                <span className="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
+                  v3.0 FOUNDRY OPS
+                </span>
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-sm font-bold tracking-tight text-white">
-                    OEC-IQ <span className="text-sky-400">|</span> PermitCopilot
-                  </span>
-                  <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
-                    v2.4 FOUNDRY
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-400">
-                  Oceanic Environmental Cables GmbH • Shore-End Leases, EEZ Permits & Basel Compliance
-                </p>
-              </div>
+              <p className="text-[11px] text-slate-400">
+                Oceanic Environmental Cables GmbH • Subsea Liability, EEZ Permitting & Basel R4 Platform
+              </p>
             </div>
           </div>
 
-          {/* Primary Module Navigation Tabs */}
-          <nav className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-800/90 bg-slate-900/80 p-1">
+          {/* 4-Module Navigation Tabs */}
+          <nav className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-800/90 bg-slate-900/80 p-1">
             <button
               type="button"
               onClick={() => setActiveTab("tracker")}
               className={cn(
-                "inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium transition-all",
+                "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-all",
                 activeTab === "tracker"
-                  ? "bg-sky-500 text-slate-950 font-semibold shadow-sm"
+                  ? "bg-sky-500 font-semibold text-slate-950 shadow-sm"
                   : "text-slate-300 hover:bg-slate-800 hover:text-white"
               )}
             >
               <LayoutDashboard className="h-3.5 w-3.5" />
-              1. Permits & Liabilities Tracker
+              1. Permits & RPL Matrix
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("map-bonds")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-all",
+                activeTab === "map-bonds"
+                  ? "bg-sky-500 font-semibold text-slate-950 shadow-sm"
+                  : "text-slate-300 hover:bg-slate-800 hover:text-white"
+              )}
+            >
+              <Compass className="h-3.5 w-3.5" />
+              2. EEZ GIS Map & Bond Ledger
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab("copilot")}
               className={cn(
-                "inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium transition-all",
+                "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-all",
                 activeTab === "copilot"
-                  ? "bg-sky-500 text-slate-950 font-semibold shadow-sm"
+                  ? "bg-sky-500 font-semibold text-slate-950 shadow-sm"
                   : "text-slate-300 hover:bg-slate-800 hover:text-white"
               )}
             >
               <Bot className="h-3.5 w-3.5" />
-              2. PermitCopilot AI (RAG)
+              3. PermitCopilot AI (RAG)
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab("generator")}
               className={cn(
-                "inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium transition-all",
+                "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-all",
                 activeTab === "generator"
-                  ? "bg-sky-500 text-slate-950 font-semibold shadow-sm"
+                  ? "bg-sky-500 font-semibold text-slate-950 shadow-sm"
                   : "text-slate-300 hover:bg-slate-800 hover:text-white"
               )}
             >
               <FileSpreadsheet className="h-3.5 w-3.5" />
-              3. Permit & Desktop Study Generator
+              4. Permit & DTS Pack Builder
             </button>
           </nav>
 
           {/* Vessel Telemetry Pill & RAG Engine Settings */}
-          <div className="flex items-center gap-2.5">
-            <div className="hidden xl:flex items-center gap-2 rounded-md border border-slate-800 bg-slate-900/75 px-2.5 py-1.5 text-[11px]">
+          <div className="flex items-center gap-2">
+            <div className="hidden items-center gap-2 rounded-md border border-slate-800 bg-slate-900/75 px-2.5 py-1.5 text-[11px] 2xl:flex">
               <Ship className="h-3.5 w-3.5 text-emerald-400" />
-              <span className="text-slate-400">Vessel:</span>
               <span className="font-mono font-semibold text-white">
                 C/S Elli F
               </span>
               <span className="text-slate-600">|</span>
-              <span className="font-mono text-amber-300">€36.5k/d</span>
+              <span className="font-mono text-rose-300">€36.5k/d</span>
               <span className="text-slate-600">|</span>
-              <span className="text-slate-400">Plant:</span>
               <span className="font-mono text-sky-300">Cádiz R4</span>
             </div>
 
@@ -205,12 +217,16 @@ export default function HomePage() {
       </header>
 
       {/* Main Content Container */}
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-5">
+      <main className="mx-auto w-full max-w-[1460px] flex-1 px-4 py-4">
         {activeTab === "tracker" && (
           <PermitsTrackerView
             onAskCopilot={handleAskCopilotFromTracker}
             onGeneratePackForCountry={handleOpenPackFromTracker}
           />
+        )}
+
+        {activeTab === "map-bonds" && (
+          <MaritimeMapAndBondsView onAskCopilot={handleAskCopilotFromTracker} />
         )}
 
         {activeTab === "copilot" && (
@@ -229,20 +245,20 @@ export default function HomePage() {
 
       {/* Footer Status Bar */}
       <footer className="no-print border-t border-slate-800/80 bg-slate-950/90 px-4 py-2.5 text-[11px] text-slate-500">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2">
+        <div className="mx-auto flex max-w-[1460px] flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
             <span>
-              Oceanic Environmental Cables GmbH — Turn-Key Subsea Liability & Basel Compliance Engine
+              Oceanic Environmental Cables GmbH — Subsea Turn-Key Liability, Shore-End Bond & Basel R4 Platform
             </span>
           </div>
           <div className="font-mono text-[10px] text-slate-400">
-            KB Frameworks: BASEL WSR • ES (MITECO/SIRA) • IT (MASE/VIncA) • FR (PREMAR/Loi sur l&apos;Eau) • UK (MMO/TCE) • GR (YPEN/EUA) • UNCLOS Art. 79 / ICPC Rec. 1
+            13 Statutory Clauses • 6 Active Systems (5,855 km / €7.66M Bonds / €35.7M Cádiz R4 Yield)
           </div>
         </div>
       </footer>
 
-      {/* Hybrid RAG Engine Settings Modal (Mode 1 Zero-Config vs Mode 2 Gemini/OpenAI) */}
+      {/* Hybrid RAG Engine Settings Modal */}
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent>
           <DialogHeader>
@@ -251,7 +267,7 @@ export default function HomePage() {
               Hybrid RAG Synthesis Engine Configuration
             </DialogTitle>
             <DialogDescription>
-              PermitCopilot runs out-of-the-box with zero configuration using its Local Hybrid BM25 + Semantic Legal Engine (Mode 1). Optionally enable Mode 2 with a Gemini or OpenAI API key for full generative LLM synthesis over the same verified regulatory clauses.
+              PermitCopilot runs out-of-the-box with zero configuration using its Local Hybrid BM25 + Maritime Legal Expander (Mode 1). Optionally enable Mode 2 with a Gemini or OpenAI API key for full generative LLM synthesis over the same verified statutory clauses and live campaign telemetry.
             </DialogDescription>
           </DialogHeader>
 

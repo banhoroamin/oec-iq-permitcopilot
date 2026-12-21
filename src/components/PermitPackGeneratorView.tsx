@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+import { cn, formatEUR } from "@/lib/utils";
 import {
   AlertTriangle,
   CalendarRange,
@@ -22,6 +22,8 @@ import {
   FileText,
   Landmark,
   Printer,
+  Recycle,
+  Scale,
   ShieldCheck,
   SlidersHorizontal,
 } from "lucide-react";
@@ -39,9 +41,12 @@ export function PermitPackGeneratorView({
     offloadingPort: "Cádiz (APBC Zona Franca — OEC R4/R5 Plant)",
     hasShoreEndBMH: true,
     hasRepeaters: true,
+    hasCoalTarBitumen: false,
     hasNatura2000: true,
     estimatedLengthKm: 1420,
+    territorialSea0to12NmKm: 24,
     repeaterCount: 22,
+    activeCrossingsCount: 3,
   });
 
   const [checkedDocs, setCheckedDocs] = useState<Record<string, boolean>>({});
@@ -101,17 +106,16 @@ export function PermitPackGeneratorView({
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="h-4 w-4 text-sky-400" />
             <CardTitle className="text-sm font-semibold text-white">
-              Campaign Parameters
+              Campaign & Route Engineering Inputs
             </CardTitle>
           </div>
           <p className="text-xs text-slate-400">
-            Configure route jurisdiction & technical liabilities to synthesize the Desktop Study & Permit Pack.
+            Configure EEZ, 12 NM territorial split, repeaters, and bitumen chemistry to compute the Desktop Study, Basel Guarantee & Permit Pack.
           </p>
         </CardHeader>
 
-        <CardContent className="space-y-4 pt-4 text-xs">
-          {/* Campaign Name */}
-          <div className="space-y-1.5">
+        <CardContent className="space-y-3.5 pt-4 text-xs">
+          <div className="space-y-1">
             <label className="font-medium text-slate-300">
               Campaign / Cable System Name
             </label>
@@ -123,10 +127,9 @@ export function PermitPackGeneratorView({
             />
           </div>
 
-          {/* Origin Country */}
           <div className="space-y-1.5">
             <label className="font-medium text-slate-300">
-              Departure / Recovery EEZ Jurisdiction
+              Departure / Coastal EEZ Jurisdiction
             </label>
             <div className="grid grid-cols-1 gap-1.5">
               {originCountries.map((oc) => (
@@ -135,7 +138,7 @@ export function PermitPackGeneratorView({
                   type="button"
                   onClick={() => setForm({ ...form, originCountry: oc.code })}
                   className={cn(
-                    "flex items-center justify-between rounded-md border px-3 py-2 text-left transition-colors",
+                    "flex items-center justify-between rounded-md border px-3 py-1.5 text-left transition-colors",
                     form.originCountry === oc.code
                       ? "border-sky-500 bg-sky-500/15 text-white"
                       : "border-slate-800 bg-slate-950/60 text-slate-300 hover:bg-slate-800/70"
@@ -155,8 +158,7 @@ export function PermitPackGeneratorView({
             </div>
           </div>
 
-          {/* Offloading Port */}
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <label className="font-medium text-slate-300">
               Offloading & Recycling Port (Default: Cádiz)
             </label>
@@ -168,11 +170,10 @@ export function PermitPackGeneratorView({
             />
           </div>
 
-          {/* Length & Repeaters numeric */}
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
-              <label className="text-[11px] font-medium text-slate-400">
-                Route Length (km)
+              <label className="text-[11px] text-slate-400">
+                Total Route (km)
               </label>
               <Input
                 type="number"
@@ -182,14 +183,38 @@ export function PermitPackGeneratorView({
                 onChange={(e) =>
                   setForm({
                     ...form,
-                    estimatedLengthKm: Math.max(1, Number(e.target.value) || 0),
+                    estimatedLengthKm: Math.max(10, Number(e.target.value) || 0),
                   })
                 }
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[11px] font-medium text-slate-400">
-                Repeater Units
+              <label className="text-[11px] text-slate-400">
+                0–12 NM Segment (km)
+              </label>
+              <Input
+                type="number"
+                min={0}
+                max={300}
+                disabled={!form.hasShoreEndBMH}
+                value={form.hasShoreEndBMH ? form.territorialSea0to12NmKm : 0}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    territorialSea0to12NmKm: Math.max(
+                      0,
+                      Number(e.target.value) || 0
+                    ),
+                  })
+                }
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <label className="text-[11px] text-slate-400">
+                Repeaters (Units)
               </label>
               <Input
                 type="number"
@@ -205,17 +230,37 @@ export function PermitPackGeneratorView({
                 }
               />
             </div>
+            <div className="space-y-1">
+              <label className="text-[11px] text-slate-400">
+                Active Crossings (ICPC)
+              </label>
+              <Input
+                type="number"
+                min={0}
+                max={40}
+                value={form.activeCrossingsCount}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    activeCrossingsCount: Math.max(
+                      0,
+                      Number(e.target.value) || 0
+                    ),
+                  })
+                }
+              />
+            </div>
           </div>
 
-          {/* 3 Boolean Regulatory Switches */}
+          {/* 4 Regulatory Switches */}
           <div className="space-y-2.5 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <div className="font-medium text-slate-200">
                   Shore-End & Beach Manhole (BMH)
                 </div>
-                <div className="text-[11px] text-slate-400">
-                  Triggers coastal lease surrender & bond release inspection
+                <div className="text-[10.5px] text-slate-400">
+                  Foreshore lease surrender & bond release gate
                 </div>
               </div>
               <Switch
@@ -226,13 +271,13 @@ export function PermitPackGeneratorView({
               />
             </div>
 
-            <div className="border-t border-slate-800/80 pt-2.5 flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 border-t border-slate-800/80 pt-2">
               <div>
                 <div className="font-medium text-slate-200">
-                  Submarine Repeaters / Amplifiers
+                  Submarine Repeaters (Entry A1180)
                 </div>
-                <div className="text-[11px] text-slate-400">
-                  Triggers Basel Entry A1180 PIC & bank guarantee
+                <div className="text-[10.5px] text-slate-400">
+                  BeO / Pb solder Amber PIC & bank guarantee
                 </div>
               </div>
               <Switch
@@ -241,19 +286,37 @@ export function PermitPackGeneratorView({
                   setForm({
                     ...form,
                     hasRepeaters: val,
-                    repeaterCount: val && form.repeaterCount === 0 ? 14 : form.repeaterCount,
+                    repeaterCount:
+                      val && form.repeaterCount === 0 ? 16 : form.repeaterCount,
                   })
                 }
               />
             </div>
 
-            <div className="border-t border-slate-800/80 pt-2.5 flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 border-t border-slate-800/80 pt-2">
+              <div>
+                <div className="font-medium text-slate-200">
+                  Pre-1995 Coal-Tar Bitumen Armor (A1190)
+                </div>
+                <div className="text-[10.5px] text-slate-400">
+                  PAH &gt;50 mg/kg BaP (LoW 17 04 10* Amber PIC)
+                </div>
+              </div>
+              <Switch
+                checked={form.hasCoalTarBitumen}
+                onCheckedChange={(val) =>
+                  setForm({ ...form, hasCoalTarBitumen: val })
+                }
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-t border-slate-800/80 pt-2">
               <div>
                 <div className="font-medium text-slate-200">
                   Natura 2000 / Marine Protected Area
                 </div>
-                <div className="text-[11px] text-slate-400">
-                  Triggers VIncA / HRA / EIN / EOM habitat assessment
+                <div className="text-[10.5px] text-slate-400">
+                  VIncA / HRA / EIN / EOM habitat assessment
                 </div>
               </div>
               <Switch
@@ -265,7 +328,6 @@ export function PermitPackGeneratorView({
             </div>
           </div>
 
-          {/* Export Buttons */}
           <div className="flex flex-col gap-2 pt-1">
             <Button onClick={handleDownloadMarkdown} className="w-full">
               <Download className="h-3.5 w-3.5" />
@@ -283,9 +345,9 @@ export function PermitPackGeneratorView({
         </CardContent>
       </Card>
 
-      {/* RIGHT: Generated Gantt, Authorities & Compliance Dossier */}
+      {/* RIGHT: Generated Gantt, Financial/Mass-Balance Strip, Authorities & Dossier */}
       <div className="print-area space-y-4 lg:col-span-8">
-        {/* Top Summary Header Card */}
+        {/* Top Summary + Circular Mass-Balance & Basel Guarantee Calculator */}
         <Card className="border-slate-800/90 bg-slate-900/70">
           <CardContent className="p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -297,26 +359,28 @@ export function PermitPackGeneratorView({
                       JURISDICTION_META[form.originCountry].badgeClass
                     )}
                   >
-                    {form.originCountry} → ES (CÁDIZ)
+                    {form.originCountry} → ES (CÁDIZ R4)
                   </span>
                   <h2 className="text-base font-bold text-white">
                     {form.campaignName}
                   </h2>
                 </div>
                 <p className="mt-1 text-xs text-slate-400">
-                  {form.estimatedLengthKm.toLocaleString()} km recovery •{" "}
+                  {form.estimatedLengthKm.toLocaleString()} km (
                   {form.hasShoreEndBMH
-                    ? "Shore-End + BMH Surrender"
-                    : "Offshore EEZ Only"}{" "}
-                  •{" "}
-                  {form.hasRepeaters
-                    ? `${form.repeaterCount} Repeaters (Basel A1180)`
-                    : "Unrepeatered (Basel B1115)"}{" "}
-                  • {form.hasNatura2000 ? "Natura 2000 EIA Active" : "Standard Screening"}
+                    ? `${form.territorialSea0to12NmKm} km 0–12 NM Sovereign`
+                    : "0 km Territorial"}{" "}
+                  /{" "}
+                  {Math.max(
+                    0,
+                    form.estimatedLengthKm -
+                      (form.hasShoreEndBMH ? form.territorialSea0to12NmKm : 0)
+                  ).toLocaleString()}{" "}
+                  km UNCLOS EEZ/High-Seas) • {form.activeCrossingsCount} ICPC crossings
                 </p>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-3.5 py-2 text-right">
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-sky-300">
                     Critical Path
@@ -325,8 +389,64 @@ export function PermitPackGeneratorView({
                     {pack.totalCriticalPathWeeks} Weeks
                   </div>
                   <div className="font-mono text-[10px] text-slate-300">
-                    ~{pack.totalCriticalPathWeeks * 7} calendar days
+                    Elli F Spread: {pack.massAndGuarantee.estimatedElliFOpsDays}d
                   </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 4 Engineering & Financial Output Metrics */}
+            <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="rounded border border-slate-800 bg-slate-950/70 p-2.5">
+                <div className="flex items-center justify-between text-[10px] text-slate-400">
+                  <span>Recovery Tonnage</span>
+                  <Recycle className="h-3 w-3 text-sky-400" />
+                </div>
+                <div className="mt-0.5 font-mono text-sm font-bold text-white">
+                  {pack.massAndGuarantee.totalCableTonnes.toLocaleString()} t
+                </div>
+                <div className="font-mono text-[10px] text-amber-300">
+                  {pack.massAndGuarantee.copperTonnes.toLocaleString()} t Cu •{" "}
+                  {pack.massAndGuarantee.steelTonnes.toLocaleString()} t Fe
+                </div>
+              </div>
+
+              <div className="rounded border border-emerald-500/25 bg-emerald-950/15 p-2.5">
+                <div className="text-[10px] text-emerald-300">
+                  Cádiz R4 Gross Yield
+                </div>
+                <div className="mt-0.5 font-mono text-sm font-bold text-emerald-300">
+                  {formatEUR(pack.massAndGuarantee.estimatedCadizGrossValueEUR)}
+                </div>
+                <div className="text-[10px] text-slate-400">
+                  Cu + Galv Steel + PE
+                </div>
+              </div>
+
+              <div className="rounded border border-purple-500/25 bg-purple-950/15 p-2.5">
+                <div className="flex items-center justify-between text-[10px] text-purple-300">
+                  <span>Basel Aval Guarantee</span>
+                  <Scale className="h-3 w-3 text-purple-400" />
+                </div>
+                <div className="mt-0.5 font-mono text-sm font-bold text-purple-200">
+                  {formatEUR(
+                    pack.massAndGuarantee.baselFinancialGuaranteeEUR
+                  )}
+                </div>
+                <div className="font-mono text-[10px] text-slate-400">
+                  {pack.massAndGuarantee.amberHazardousTonnes} t Amber (A1180/90)
+                </div>
+              </div>
+
+              <div className="rounded border border-slate-800 bg-slate-950/70 p-2.5">
+                <div className="text-[10px] text-slate-400">
+                  Est. Statutory Fees
+                </div>
+                <div className="mt-0.5 font-mono text-sm font-bold text-slate-200">
+                  {formatEUR(pack.massAndGuarantee.estimatedStatutoryFeesEUR)}
+                </div>
+                <div className="text-[10px] text-slate-500">
+                  Filing & PIC charges
                 </div>
               </div>
             </div>
@@ -355,17 +475,16 @@ export function PermitPackGeneratorView({
             </div>
             <div className="flex items-center gap-3 text-[11px]">
               <span className="inline-flex items-center gap-1.5 text-slate-300">
-                <span className="h-2.5 w-2.5 rounded-sm bg-sky-500" /> Critical Gate
+                <span className="h-2.5 w-2.5 rounded-sm bg-sky-400" /> Critical Gate
               </span>
               <span className="inline-flex items-center gap-1.5 text-slate-400">
-                <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500/80" /> Parallel Filing
+                <span className="h-2.5 w-2.5 rounded-sm bg-emerald-400" /> Parallel Filing
               </span>
             </div>
           </CardHeader>
 
           <CardContent className="p-4">
-            {/* Week Header Ruler */}
-            <div className="mb-2 hidden sm:grid sm:grid-cols-12 sm:gap-2 text-[10px] font-mono text-slate-500">
+            <div className="mb-2 hidden font-mono text-[10px] text-slate-500 sm:grid sm:grid-cols-12 sm:gap-2">
               <div className="col-span-5 uppercase tracking-wider">
                 Workstream / Permit Gate
               </div>
@@ -387,7 +506,7 @@ export function PermitPackGeneratorView({
                     key={g.id}
                     className="grid grid-cols-1 gap-2 rounded-md border border-slate-800/80 bg-slate-950/50 p-2.5 sm:grid-cols-12 sm:items-center"
                   >
-                    <div className="sm:col-span-5 pr-2">
+                    <div className="pr-2 sm:col-span-5">
                       <div className="flex items-center gap-1.5">
                         <span className="font-mono text-[10px] text-sky-400">
                           {g.id}
@@ -396,20 +515,20 @@ export function PermitPackGeneratorView({
                           {g.phase}
                         </span>
                       </div>
-                      <div className="mt-0.5 text-[10px] text-slate-400 truncate">
+                      <div className="mt-0.5 truncate text-[10px] text-slate-400">
                         {g.authority}
                       </div>
                     </div>
 
                     <div className="sm:col-span-7">
-                      <div className="relative h-6 w-full rounded bg-slate-900 border border-slate-800/90 overflow-hidden">
+                      <div className="relative h-6 w-full overflow-hidden rounded border border-slate-800/90 bg-slate-900">
                         <div
                           style={{
                             left: `${leftPct}%`,
                             width: `${Math.min(100 - leftPct, widthPct)}%`,
                           }}
                           className={cn(
-                            "absolute top-1 bottom-1 flex items-center justify-between rounded px-2 font-mono text-[10px] font-semibold text-slate-950",
+                            "absolute bottom-1 top-1 flex items-center justify-between rounded px-2 font-mono text-[10px] font-semibold text-slate-950",
                             g.critical ? "bg-sky-400" : "bg-emerald-400"
                           )}
                         >
@@ -428,7 +547,6 @@ export function PermitPackGeneratorView({
 
         {/* Competent Authorities + Mandatory Dossier Checklist */}
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-          {/* Authorities to Contact */}
           <Card className="border-slate-800/90 bg-slate-900/70 xl:col-span-5">
             <CardHeader className="border-b border-slate-800/80 py-3">
               <div className="flex items-center gap-2">
@@ -463,7 +581,6 @@ export function PermitPackGeneratorView({
             </CardContent>
           </Card>
 
-          {/* Mandatory Documents & Desktop Study Skeleton */}
           <Card className="border-slate-800/90 bg-slate-900/70 xl:col-span-7">
             <CardHeader className="flex flex-row items-center justify-between border-b border-slate-800/80 py-3">
               <div className="flex items-center gap-2">
@@ -513,7 +630,7 @@ export function PermitPackGeneratorView({
                             className={cn(
                               "text-xs font-semibold",
                               isChecked
-                                ? "line-through text-slate-400"
+                                ? "text-slate-400 line-through"
                                 : "text-slate-100"
                             )}
                           >
@@ -535,19 +652,18 @@ export function PermitPackGeneratorView({
                 );
               })}
 
-              {/* DTS Chapter Skeleton Preview */}
               <div className="mt-3 rounded-md border border-slate-800 bg-slate-950/80 p-3">
                 <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-300">
                   <CheckSquare className="h-3.5 w-3.5 text-sky-400" />
-                  Included Desktop Study (DTS) Pack Chapters in Export
+                  Exported Desktop Study (DTS) Engineering Skeleton
                 </div>
-                <ol className="grid grid-cols-1 gap-1 text-[11px] text-slate-400 sm:grid-cols-2 list-decimal pl-4">
-                  <li>Turn-Key Liability & Bond Perimeter</li>
-                  <li>RPL Bathymetry (0–12 NM vs EEZ)</li>
-                  <li>ICPC 500 m Active Asset Crossings</li>
-                  <li>Natura 2000 & Seabed Habitat Baseline</li>
-                  <li>Basel A1180 / B1115 Chain-of-Custody</li>
-                  <li>C/S Elli F Recovery & Cádiz Offload Plan</li>
+                <ol className="grid list-decimal grid-cols-1 gap-1 pl-4 text-[11px] text-slate-400 sm:grid-cols-2">
+                  <li>Turn-Key SPA & Financial Surety Perimeter</li>
+                  <li>RPL 12.0 NM Sovereign vs. EEZ Split</li>
+                  <li>ICPC ±500 m Active Crossing Cut-Backs</li>
+                  <li>Natura 2000, Archaeology & UXO Baseline</li>
+                  <li>Basel DIWASS A1180/A1190 vs. B1115 Plan</li>
+                  <li>C/S Elli F Spread & Cádiz Customs/SIRA</li>
                 </ol>
               </div>
             </CardContent>

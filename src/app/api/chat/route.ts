@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { retrieveRegulatoryClauses } from "@/lib/ragEngine";
+import { ACTIVE_CAMPAIGNS } from "@/data/regulatoryKB";
 
 export async function POST(req: NextRequest) {
   try {
@@ -21,18 +22,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const citations = retrieveRegulatoryClauses(query, 4);
+    const citations = retrieveRegulatoryClauses(query, 5);
     const contextBlock = citations
       .map(
         (c) =>
-          `[${c.clause.id}] (${c.clause.jurisdictionLabel} | Authority: ${c.clause.authority} | Legal Ref: ${c.clause.legalReference} | Lead time: ${c.clause.leadTimeDays})\nVerbatim Clause: ${c.clause.verbatimExcerpt}\nKey Requirements:\n- ${c.clause.keyRequirements.join("\n- ")}`
+          `[${c.clause.id}] (${c.clause.jurisdictionLabel} | Authority: ${c.clause.authority} | Legal Ref: ${c.clause.legalReference} | Lead time: ${c.clause.leadTimeDays})\nTechnical/Waste Codes: ${c.clause.wasteOrTechnicalCodes.join(", ")}\nPenalty/Bond Trigger: ${c.clause.penaltyOrBondTrigger}\nVerbatim Clause: ${c.clause.verbatimExcerpt}\nKey Requirements:\n- ${c.clause.keyRequirements.join("\n- ")}`
       )
       .join("\n\n---\n\n");
 
+    const portfolioSummary = ACTIVE_CAMPAIGNS.map(
+      (c) =>
+        `- ${c.id} ${c.cableSystemName} (${c.routeSummary}): Stage=${c.currentStage}, Status=${c.overallStatus}, Elli F in ${c.daysUntilElliFWindow}d, Bond=€${c.totalBondEUR}, Repeaters=${c.repeaterCount}, ScrapValue=€${c.materialCircularity.estimatedCadizScrapValueEUR}`
+    ).join("\n");
+
     const systemPrompt = `You are OEC-IQ PermitCopilot, Senior Maritime & Environmental Regulatory Counsel AI for Oceanic Environmental Cables GmbH (OEC).
-OEC acquires out-of-service submarine cables via turn-key liability transfer (shore-end leases, financial bonds, EEZ permits, and Basel Convention shipments to OEC's Cádiz recycling facility) operating recovery vessel C/S Elli F (>€35,000/day standby cost).
-Answer strictly in concise, structured professional English Markdown using ONLY the provided regulatory sources.
-Cite exact clause IDs in brackets like [BASEL-PIC-01] or [UK-MMO-TCE-01] throughout your answer. Highlight lead times, financial bond/lease release triggers, and vessel delay risks.`;
+OEC acquires out-of-service submarine cables via turn-key liability transfer (shore-end leases, financial bonds, EEZ permits, and Basel Convention shipments to OEC's Cádiz R4/R5 recycling facility) operating recovery vessel C/S Elli F (€36,500/day standby cost).
+Answer strictly in concise, high-precision professional English Markdown grounded on the provided regulatory sources and active OEC portfolio.
+Always cite exact clause IDs in brackets like [BASEL-PIC-01], [UK-TCE-02], or [ICPC-CROSSING-02]. Highlight statutory lead times, waste codes (A1180/A1190/B1115), bond release triggers, and actionable mitigation options for C/S Elli F.`;
+
+    const userContent = `REGULATORY SOURCES:\n${contextBlock}\n\nACTIVE OEC CAMPAIGN PORTFOLIO:\n${portfolioSummary}\n\nPROJECT MANAGER QUESTION:\n${query}`;
 
     let answerMarkdown = "";
 
@@ -45,19 +53,8 @@ Cite exact clause IDs in brackets like [BASEL-PIC-01] or [UK-MMO-TCE-01] through
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [
-            {
-              role: "user",
-              parts: [
-                {
-                  text: `REGULATORY SOURCES:\n${contextBlock}\n\nPROJECT MANAGER QUESTION:\n${query}`,
-                },
-              ],
-            },
-          ],
-          generationConfig: {
-            temperature: 0.15,
-          },
+          contents: [{ role: "user", parts: [{ text: userContent }] }],
+          generationConfig: { temperature: 0.15 },
         }),
       });
 
@@ -85,10 +82,7 @@ Cite exact clause IDs in brackets like [BASEL-PIC-01] or [UK-MMO-TCE-01] through
           temperature: 0.15,
           messages: [
             { role: "system", content: systemPrompt },
-            {
-              role: "user",
-              content: `REGULATORY SOURCES:\n${contextBlock}\n\nPROJECT MANAGER QUESTION:\n${query}`,
-            },
+            { role: "user", content: userContent },
           ],
         }),
       });
@@ -113,7 +107,8 @@ Cite exact clause IDs in brackets like [BASEL-PIC-01] or [UK-MMO-TCE-01] through
       mode: "llm-synthesized",
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Unexpected LLM route error";
+    const message =
+      err instanceof Error ? err.message : "Unexpected LLM route error";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -7,18 +7,24 @@ import {
   retrieveRegulatoryClauses,
   synthesizeLocalRagResponse,
 } from "@/lib/ragEngine";
-import { JURISDICTION_META, REGULATORY_KB } from "@/data/regulatoryKB";
+import {
+  JURISDICTION_META,
+  JurisdictionCode,
+  REGULATORY_KB,
+} from "@/data/regulatoryKB";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import {
+  AlertOctagon,
   BookOpenCheck,
   Bot,
   CheckCircle2,
   Cpu,
   ExternalLink,
   KeyRound,
+  Library,
   Scale,
   Send,
   Sparkles,
@@ -80,7 +86,7 @@ function renderFormattedMarkdown(
           return (
             <h3
               key={lineIdx}
-              className="text-sm font-semibold text-white border-b border-slate-800 pb-1.5"
+              className="border-b border-slate-800 pb-1.5 text-sm font-semibold text-white"
             >
               {renderInlineTokens(trimmed.slice(4), onSelectCitationId)}
             </h3>
@@ -131,7 +137,6 @@ function renderInlineTokens(
   text: string,
   onSelectCitationId: (id: string) => void
 ) {
-  // Match [CLAUSE-ID], `code`, **bold**, *italic*
   const tokenRegex =
     /(\[[A-Z]+-[A-Z0-9-]+\]|`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g;
   const segments = text.split(tokenRegex);
@@ -172,7 +177,7 @@ function renderInlineTokens(
       return (
         <code
           key={i}
-          className="rounded bg-slate-800 px-1 py-0.5 font-mono text-[11px] text-slate-200"
+          className="rounded bg-slate-800 px-1 py-0.5 font-mono text-[10.5px] text-amber-200"
         >
           {inner}
         </code>
@@ -206,7 +211,7 @@ export function PermitCopilotChat({
   onOpenSettings,
 }: PermitCopilotChatProps) {
   const defaultQuery = QUICK_PROMPTS[0].prompt;
-  const defaultCitations = retrieveRegulatoryClauses(defaultQuery, 3);
+  const defaultCitations = retrieveRegulatoryClauses(defaultQuery, 4);
   const defaultResponse = synthesizeLocalRagResponse(
     defaultQuery,
     defaultCitations
@@ -230,6 +235,12 @@ export function PermitCopilotChat({
 
   const [activeCitations, setActiveCitations] =
     useState<CitedChunk[]>(defaultCitations);
+  const [rightPaneMode, setRightPaneMode] = useState<"cited" | "browse-all">(
+    "cited"
+  );
+  const [browseJurisdiction, setBrowseJurisdiction] = useState<
+    JurisdictionCode | "ALL"
+  >("ALL");
   const [focusedClauseId, setFocusedClauseId] = useState<string | null>(
     defaultCitations[0]?.clause.id ?? null
   );
@@ -240,6 +251,7 @@ export function PermitCopilotChat({
   const sourceRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const scrollToClause = (clauseId: string) => {
+    setRightPaneMode("cited");
     setFocusedClauseId(clauseId);
     const existsInPanel = activeCitations.some((c) => c.clause.id === clauseId);
     if (!existsInPanel) {
@@ -248,7 +260,8 @@ export function PermitCopilotChat({
         setActiveCitations((prev) => [
           {
             clause: found,
-            score: 9.99,
+            score: 12.0,
+            confidencePct: 98,
             matchedTerms: [],
             highlightedExcerpt: found.verbatimExcerpt,
           },
@@ -277,6 +290,7 @@ export function PermitCopilotChat({
     setMessages((prev) => [...prev, userMsg]);
     setInputVal("");
     setIsLoading(true);
+    setRightPaneMode("cited");
 
     const start = performance.now();
 
@@ -314,7 +328,6 @@ export function PermitCopilotChat({
           setIsLoading(false);
           return;
         } else {
-          // Graceful fallback to local BM25 engine if key fails
           const local = synthesizeLocalRagResponse(query, retrieved);
           setMessages((prev) => [
             ...prev,
@@ -337,7 +350,6 @@ export function PermitCopilotChat({
         }
       }
 
-      // Default Mode 1: Local Zero-Config Hybrid BM25 + Legal Synthesis
       const localResult = synthesizeLocalRagResponse(query, retrieved);
       setMessages((prev) => [
         ...prev,
@@ -369,21 +381,36 @@ export function PermitCopilotChat({
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  const displayedRightChunks: CitedChunk[] =
+    rightPaneMode === "cited"
+      ? activeCitations
+      : REGULATORY_KB.filter(
+          (c) =>
+            browseJurisdiction === "ALL" ||
+            c.jurisdiction === browseJurisdiction
+        ).map((clause) => ({
+          clause,
+          score: 10,
+          confidencePct: 100,
+          matchedTerms: [],
+          highlightedExcerpt: clause.verbatimExcerpt,
+        }));
+
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
       {/* LEFT PANE: RAG Conversation & Quick Prompts */}
-      <Card className="flex h-[calc(100vh-185px)] min-h-[580px] flex-col border-slate-800/90 bg-slate-900/70 lg:col-span-7">
+      <Card className="flex h-[calc(100vh-180px)] min-h-[600px] flex-col border-slate-800/90 bg-slate-900/70 lg:col-span-7">
         <CardHeader className="flex flex-row items-center justify-between border-b border-slate-800/80 py-3">
           <div className="flex items-center gap-2.5">
-            <div className="rounded-md bg-sky-500/15 p-1.5 text-sky-400 border border-sky-500/30">
+            <div className="rounded-md border border-sky-500/30 bg-sky-500/15 p-1.5 text-sky-400">
               <Bot className="h-4 w-4" />
             </div>
             <div>
               <CardTitle className="text-sm font-semibold text-white">
-                PermitCopilot AI — Regulatory & Basel Counsel
+                PermitCopilot AI — Maritime, Lease & Basel RAG Counsel
               </CardTitle>
               <p className="text-[11px] text-slate-400">
-                Indexed: Basel WSR, Spain MITECO/SIRA, Italy MASE, France Loi sur l&apos;Eau, UK MMO/TCE, Greece YPEN, UNCLOS/ICPC
+                {REGULATORY_KB.length} Statutory Clauses Indexed • Cross-Checked Against 6 Live OEC Campaigns
               </p>
             </div>
           </div>
@@ -401,12 +428,12 @@ export function PermitCopilotChat({
             {llmSettings.enabled && llmSettings.apiKey ? (
               <>
                 <Sparkles className="h-3 w-3 text-emerald-400" />
-                Mode 2: {llmSettings.provider === "gemini" ? "Gemini" : "OpenAI"} LLM
+                Mode 2: {llmSettings.provider === "gemini" ? "Gemini" : "OpenAI"}
               </>
             ) : (
               <>
                 <Cpu className="h-3 w-3 text-sky-400" />
-                Mode 1: Local BM25 RAG
+                Mode 1: Hybrid BM25
               </>
             )}
           </button>
@@ -415,7 +442,7 @@ export function PermitCopilotChat({
         {/* Quick Prompts Strip */}
         <div className="border-b border-slate-800/80 bg-slate-950/45 px-4 py-2.5">
           <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-            Verified Quick Regulatory Queries
+            Verified Maritime & Basel Queries
           </div>
           <div className="flex flex-wrap gap-1.5">
             {QUICK_PROMPTS.map((qp) => (
@@ -453,15 +480,15 @@ export function PermitCopilotChat({
 
               <div
                 className={cn(
-                  "max-w-[88%] rounded-lg px-3.5 py-2.5",
+                  "max-w-[90%] rounded-lg px-3.5 py-2.5",
                   msg.role === "user"
-                    ? "bg-sky-500/15 border border-sky-500/30 text-slate-100"
-                    : "bg-slate-950/75 border border-slate-800 text-slate-200"
+                    ? "border border-sky-500/30 bg-sky-500/15 text-slate-100"
+                    : "border border-slate-800 bg-slate-950/75 text-slate-200"
                 )}
               >
                 {msg.role === "user" ? (
                   <div className="flex items-center gap-2 text-xs font-medium">
-                    <User className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+                    <User className="h-3.5 w-3.5 shrink-0 text-sky-400" />
                     <span>{msg.content}</span>
                   </div>
                 ) : (
@@ -477,7 +504,7 @@ export function PermitCopilotChat({
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-2">
                         <div className="flex flex-wrap items-center gap-1">
                           <span className="text-[10px] text-slate-500">
-                            Verified Sources:
+                            Cited Clauses:
                           </span>
                           {msg.citations.map((cit) => (
                             <button
@@ -489,7 +516,7 @@ export function PermitCopilotChat({
                               }}
                               className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] text-sky-300 hover:border-sky-500/50"
                             >
-                              {cit.clause.id}
+                              {cit.clause.id} ({cit.confidencePct}%)
                             </button>
                           ))}
                         </div>
@@ -510,7 +537,7 @@ export function PermitCopilotChat({
           {isLoading && (
             <div className="flex items-center gap-2 text-xs text-slate-400">
               <div className="h-2 w-2 animate-ping rounded-full bg-sky-400" />
-              Retrieving clauses & synthesizing legal determination...
+              Retrieving statutory clauses & auditing OEC campaigns...
             </div>
           )}
           <div ref={chatEndRef} />
@@ -528,10 +555,14 @@ export function PermitCopilotChat({
             <Input
               value={inputVal}
               onChange={(e) => setInputVal(e.target.value)}
-              placeholder="Ask about Basel A1180 repeaters, Crown Estate surrender, France Loi sur l'Eau, Italian VIncA..."
+              placeholder="Ask about Basel A1180/A1190, 12 NM vs High Seas, Crown Estate Deed of Surrender, Loi sur l'Eau, VIncA..."
               className="h-9 flex-1 bg-slate-900"
             />
-            <Button type="submit" disabled={isLoading || !inputVal.trim()} className="h-9">
+            <Button
+              type="submit"
+              disabled={isLoading || !inputVal.trim()}
+              className="h-9"
+            >
               <Send className="h-3.5 w-3.5" />
               Query KB
             </Button>
@@ -539,28 +570,90 @@ export function PermitCopilotChat({
         </form>
       </Card>
 
-      {/* RIGHT PANE: Cited Regulatory Sources Inspector */}
-      <Card className="flex h-[calc(100vh-185px)] min-h-[580px] flex-col border-slate-800/90 bg-slate-900/70 lg:col-span-5">
-        <CardHeader className="flex flex-row items-center justify-between border-b border-slate-800/80 py-3">
-          <div className="flex items-center gap-2">
-            <BookOpenCheck className="h-4 w-4 text-amber-400" />
-            <div>
-              <CardTitle className="text-sm font-semibold text-white">
-                Cited Regulatory Sources ({activeCitations.length})
-              </CardTitle>
-              <p className="text-[11px] text-slate-400">
-                Exact statutory clauses & verbatim excerpts with term highlighting
-              </p>
+      {/* RIGHT PANE: Cited Regulatory Sources & Full Statutory Corpus Browser */}
+      <Card className="flex h-[calc(100vh-180px)] min-h-[600px] flex-col border-slate-800/90 bg-slate-900/70 lg:col-span-5">
+        <CardHeader className="border-b border-slate-800/80 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <BookOpenCheck className="h-4 w-4 text-amber-400" />
+              <div>
+                <CardTitle className="text-sm font-semibold text-white">
+                  {rightPaneMode === "cited"
+                    ? `Cited Regulatory Sources (${activeCitations.length})`
+                    : `Full Regulatory Corpus (${displayedRightChunks.length}/${REGULATORY_KB.length})`}
+                </CardTitle>
+                <p className="text-[11px] text-slate-400">
+                  Verbatim statutory clauses, waste codes & enforcement triggers
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1 rounded-md border border-slate-800 bg-slate-950 p-0.5">
+              <button
+                type="button"
+                onClick={() => setRightPaneMode("cited")}
+                className={cn(
+                  "rounded px-2 py-1 text-[10px] font-medium transition-colors",
+                  rightPaneMode === "cited"
+                    ? "bg-sky-500 text-slate-950 font-semibold"
+                    : "text-slate-400 hover:text-white"
+                )}
+              >
+                Cited ({activeCitations.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setRightPaneMode("browse-all")}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded px-2 py-1 text-[10px] font-medium transition-colors",
+                  rightPaneMode === "browse-all"
+                    ? "bg-sky-500 text-slate-950 font-semibold"
+                    : "text-slate-400 hover:text-white"
+                )}
+              >
+                <Library className="h-3 w-3" />
+                Corpus ({REGULATORY_KB.length})
+              </button>
+              <Button variant="ghost" size="sm" onClick={onOpenSettings} className="h-6 px-1.5">
+                <KeyRound className="h-3 w-3 text-slate-400" />
+              </Button>
             </div>
           </div>
-          <Button variant="ghost" size="sm" onClick={onOpenSettings}>
-            <KeyRound className="h-3.5 w-3.5 text-slate-400" />
-            API Key
-          </Button>
+
+          {rightPaneMode === "browse-all" && (
+            <div className="mt-2.5 flex flex-wrap gap-1">
+              {(
+                [
+                  "ALL",
+                  "BASEL",
+                  "ES",
+                  "IT",
+                  "FR",
+                  "UK",
+                  "GR",
+                  "ICPC_UNCLOS",
+                ] as const
+              ).map((j) => (
+                <button
+                  key={j}
+                  type="button"
+                  onClick={() => setBrowseJurisdiction(j)}
+                  className={cn(
+                    "rounded border px-1.5 py-0.5 font-mono text-[10px]",
+                    browseJurisdiction === j
+                      ? "border-sky-500 bg-sky-500/20 text-white"
+                      : "border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200"
+                  )}
+                >
+                  {j === "ICPC_UNCLOS" ? "UNCLOS/ICPC" : j}
+                </button>
+              ))}
+            </div>
+          )}
         </CardHeader>
 
         <CardContent className="flex-1 space-y-3 overflow-y-auto p-4">
-          {activeCitations.map((cit) => {
+          {displayedRightChunks.map((cit) => {
             const c = cit.clause;
             const isFocused = focusedClauseId === c.id;
             return (
@@ -591,9 +684,11 @@ export function PermitCopilotChat({
                       {c.id}
                     </span>
                   </div>
-                  <span className="rounded bg-slate-800/90 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
-                    BM25 Score: {cit.score.toFixed(2)}
-                  </span>
+                  {rightPaneMode === "cited" && (
+                    <span className="rounded bg-slate-800/90 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
+                      Match {cit.confidencePct}% (BM25 {cit.score.toFixed(1)})
+                    </span>
+                  )}
                 </div>
 
                 <h4 className="mt-2 text-xs font-semibold text-white">
@@ -610,13 +705,34 @@ export function PermitCopilotChat({
                   </span>
                 </div>
 
+                {/* Waste / Technical Statutory Codes */}
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {c.wasteOrTechnicalCodes.map((code) => (
+                    <span
+                      key={code}
+                      className="rounded border border-slate-700/80 bg-slate-900 px-1.5 py-0.5 font-mono text-[9.5px] text-slate-300"
+                    >
+                      {code}
+                    </span>
+                  ))}
+                </div>
+
                 {/* Highlighted Verbatim Excerpt */}
                 <div className="mt-2.5 rounded border-l-2 border-amber-400 bg-slate-900/90 p-2.5 text-[11px] leading-relaxed text-slate-200">
                   <div className="mb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-amber-300/90">
-                    <span>Verbatim Regulatory Clause</span>
+                    <span>Verbatim Statutory Excerpt</span>
                     <ExternalLink className="h-3 w-3 opacity-60" />
                   </div>
                   {renderHighlightedExcerpt(cit.highlightedExcerpt)}
+                </div>
+
+                {/* Enforcement / Bond Trigger */}
+                <div className="mt-2 flex items-start gap-1.5 rounded border border-rose-500/20 bg-rose-950/20 p-2 text-[10.5px] text-rose-200/90">
+                  <AlertOctagon className="mt-0.5 h-3 w-3 shrink-0 text-rose-400" />
+                  <span>
+                    <strong>Enforcement / Bond Trigger:</strong>{" "}
+                    {c.penaltyOrBondTrigger}
+                  </span>
                 </div>
 
                 {/* Statutory Lead Time & Key Checklist */}
